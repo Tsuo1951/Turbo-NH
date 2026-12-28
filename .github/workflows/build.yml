@@ -27,6 +27,11 @@ jobs:
       - name: make gradle wrapper executable
         run: chmod +x ./gradlew
 
+      - name: Set up Rust for Android ARM64
+        run: |
+          rustup target add aarch64-linux-android
+          cargo install cargo-ndk --locked
+
       - name: build
         run: ./gradlew build
 
