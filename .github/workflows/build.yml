@@ -41,5 +41,4 @@ jobs:
         with:
           name: Turbo-NH Build
           path: build/libs/turbonh-*.jar
-          archive: false
           retention-days: 1
