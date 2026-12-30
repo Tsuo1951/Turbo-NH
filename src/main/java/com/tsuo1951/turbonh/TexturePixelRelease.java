@@ -13,21 +13,14 @@ import cpw.mods.fml.relauncher.ReflectionHelper;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.renderer.texture.TextureMap;
 import net.minecraftforge.client.event.TextureStitchEvent;
-import net.minecraftforge.common.config.Configuration;
-import cpw.mods.fml.common.Loader;
-import java.io.File;
 
 public final class TexturePixelRelease {
     private static final Logger LOG = LogManager.getLogger("Turbo-NH");
     private boolean disabled;
     private final boolean debugLogs;
 
-    public TexturePixelRelease() {
-        Configuration config = new Configuration(new File(Loader.instance().getConfigDir(), "turbonh.cfg"));
-        config.load();
-        debugLogs = config.getBoolean("debugLogs", "general", false,
-            "Print texture optimization statistics after atlas upload.");
-        if (config.hasChanged()) config.save();
+    public TexturePixelRelease(boolean debugLogs) {
+        this.debugLogs = debugLogs;
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)

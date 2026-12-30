@@ -1,6 +1,9 @@
 package com.tsuo1951.turbonh;
 
+import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.Mod;
+import net.minecraftforge.client.ClientCommandHandler;
+import net.minecraftforge.common.config.Configuration;
 import cpw.mods.fml.common.event.FMLPreInitializationEvent;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -13,8 +16,19 @@ public class TurboNH {
     @SideOnly(Side.CLIENT)
     @Mod.EventHandler
     public void preInit(FMLPreInitializationEvent event) {
+        Configuration config = new Configuration(event.getSuggestedConfigurationFile());
+        config.load();
+        boolean debug = config.getBoolean("debugLogs", "general", false,
+            "Print texture optimization statistics after atlas upload.");
+        RenderScratchReuse.enabled = config.getBoolean("renderScratchReuse", "general", true,
+            "Reuse camera GUI scale calculations and classic F3 formatting buffers.");
+        if (config.hasChanged()) config.save();
+
+        AllocationProfiler profiler = new AllocationProfiler();
+        ClientCommandHandler.instance.registerCommand(profiler);
+        FMLCommonHandler.instance().bus().register(profiler);
         if (!Boolean.getBoolean("turbonh.disableTexturePixelRelease")) {
-            MinecraftForge.EVENT_BUS.register(new TexturePixelRelease());
+            MinecraftForge.EVENT_BUS.register(new TexturePixelRelease(debug));
         }
     }
 }
