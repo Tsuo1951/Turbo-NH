@@ -15,9 +15,6 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: validate gradle wrapper
-        uses: gradle/actions/wrapper-validation@v6
-
       - name: setup jdk
         uses: actions/setup-java@v5
         with:
