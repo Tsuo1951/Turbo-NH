@@ -13,10 +13,22 @@ import cpw.mods.fml.relauncher.ReflectionHelper;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.renderer.texture.TextureMap;
 import net.minecraftforge.client.event.TextureStitchEvent;
+import net.minecraftforge.common.config.Configuration;
+import cpw.mods.fml.common.Loader;
+import java.io.File;
 
 public final class TexturePixelRelease {
     private static final Logger LOG = LogManager.getLogger("Turbo-NH");
     private boolean disabled;
+    private final boolean debugLogs;
+
+    public TexturePixelRelease() {
+        Configuration config = new Configuration(new File(Loader.instance().getConfigDir(), "turbonh.cfg"));
+        config.load();
+        debugLogs = config.getBoolean("debugLogs", "general", false,
+            "Print texture optimization statistics after atlas upload.");
+        if (config.hasChanged()) config.save();
+    }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public void afterUpload(TextureStitchEvent.Post event) {
@@ -56,7 +68,7 @@ public final class TexturePixelRelease {
                 packed++;
             }
         }
-        LOG.info("TexturePixelRelease: sprites={}, alreadyEmpty={}, packed={}, estimatedPayloadSaved={} bytes",
+        if (debugLogs) LOG.info("TexturePixelRelease: sprites={}, alreadyEmpty={}, packed={}, estimatedPayloadSaved={} bytes",
             sprites.size(), empty, packed, saved);
     }
 }
