@@ -24,17 +24,40 @@ sample contributes its first non-JDK frame, up to 40 frames deep. Percentages
 show sample frequency, not memory attributed to individual methods.
 Sampling adds overhead and can miss short calls. Keep the game unpaused.
 
+### Allocation sites (Java Flight Recorder)
+
+Run `/turbonh allocations methods 30` to sample allocations on the integrated
+server with JFR. The command also reports the measured thread allocation rate
+and both key cache hit rates. After sampling, the recording is processed in
+a background thread and its temporary file is deleted.
+
+JFR's weighted samples estimate bytes attributed to the allocation stack.
+The five selected methods report inclusive weights, so their totals may
+overlap. The top five allocation sites show the first frame of each sampled
+stack. Missing/short stacks and weighted sampling make this an estimate,
+not an exact byte count per method. The thread allocation rate still uses
+the JVM's byte counter. Java runtimes without JFR allocation samples
+automatically fall back to the server stack sampler.
+
 ## Client settings
 
 Edit the general section of `config/turbonh.cfg` and restart Minecraft.
 
-- `B:serverAllocationReducer=true` reuses up to 256 chunk coordinate keys per
-  thread for Forge's forced-chunk check during integrated server entity updates.
+- `B:serverAllocationReducer=true` reuses up to 4,096 chunk coordinate keys per
+  thread in a four-way set-associative cache for Forge's forced-chunk check during integrated server entity updates.
   The forced status is queried every time. No ticks or updates are skipped.
   Zero observed lookups can mean no eligible updates or a replaced code path.
+- `B:tileEntityKeyReuse=true` reuses up to 4,096 chunk-local position keys
+  per thread for tile entity lookup and invalidation checks. Tile entities
+  and lookup results are never cached, and map insertion keys are unchanged.
 - `B:renderScratchReuse=true` reuses scaled resolution in the camera render
   path and formatting buffers for classic Forge F3 lines. A replacement HUD
   such as Angelica's grouped debug screen may skip those lines.
 - `B:debugLogs=false` controls texture statistics independently of the command.
 
 For comparisons use the same scene, FPS cap and F3 setting across runs.
+
+The vanilla chunk existence lookup already uses a primitive long key.
+Hodgepodge can optimize active chunk iteration and spawning, so Turbo-NH
+does not replace those paths. Collision and relight routines remain
+unchanged pending allocation evidence.

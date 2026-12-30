@@ -16,6 +16,8 @@ import net.minecraft.util.ChatComponentText;
 /** Client-only command. The optional management API is linked only on demand. */
 public final class AllocationProfiler extends CommandBase {
     private Sample sample;
+    private MethodAllocationSampler pendingMethods;
+    private long pendingServerId;
     private long duration;
     private volatile long serverThreadId;
 
@@ -31,7 +33,7 @@ public final class AllocationProfiler extends CommandBase {
 
     @Override
     public String getCommandUsage(ICommandSender sender) {
-        return "/turbonh allocations [server] [1-60] ou /turbonh allocations stop";
+        return "/turbonh allocations [server|methods] [1-60] ou /turbonh allocations stop";
     }
 
     @Override
@@ -46,7 +48,8 @@ public final class AllocationProfiler extends CommandBase {
 
     @Override
     public void processCommand(ICommandSender sender, String[] args) {
-        boolean server = args.length >= 2 && "server".equalsIgnoreCase(args[1]);
+        boolean methods = args.length >= 2 && "methods".equalsIgnoreCase(args[1]);
+        boolean server = methods || (args.length >= 2 && "server".equalsIgnoreCase(args[1]));
         int timeIndex = server ? 2 : 1;
         if (args.length < 1 || args.length > timeIndex + 1 || !"allocations".equalsIgnoreCase(args[0])) {
             say(sender, getCommandUsage(sender));
@@ -54,10 +57,11 @@ public final class AllocationProfiler extends CommandBase {
         }
         if (args.length == 2 && "stop".equalsIgnoreCase(args[1])) {
             finish(sender, false);
+            cancelPending();
             say(sender, "Medição inativa.");
             return;
         }
-        if (sample != null) {
+        if (sample != null || pendingMethods != null) {
             say(sender, "Medição em andamento. Para cancelar, use /turbonh allocations stop");
             return;
         }
@@ -82,7 +86,7 @@ public final class AllocationProfiler extends CommandBase {
         say(sender, (server ? "Analisando servidor integrado por " : "Medindo alocações por ") + seconds + " s...");
         try {
             sample = new Sample();
-            sample.start(target, duration);
+            sample.start(target, duration, methods, sender);
         } catch (ReflectiveOperationException | LinkageError | RuntimeException ex) {
             finish(sender, false);
             say(sender, "Contadores de alocação indisponíveis nesta JVM (" + ex.getClass().getSimpleName() + ").");
@@ -94,12 +98,31 @@ public final class AllocationProfiler extends CommandBase {
         if (event.phase != TickEvent.Phase.END) return;
         Minecraft mc = Minecraft.getMinecraft();
         if (mc.theWorld == null && serverThreadId != 0) serverThreadId = 0;
+        if (pendingMethods != null) {
+            if (mc.thePlayer == null || mc.theWorld == null || !mc.isIntegratedServerRunning()
+                || pendingServerId != serverThreadId) {
+                cancelPending();
+            } else {
+                List<String> result = pendingMethods.result();
+                if (result != null) {
+                    for (String line : result) say(mc.thePlayer, line);
+                    pendingMethods = null;
+                }
+            }
+        }
         if (sample == null) return;
         if (mc.thePlayer == null || mc.theWorld == null
-            || (sample.server != null && (!mc.isIntegratedServerRunning() || sample.ids[0] != serverThreadId))) {
+            || (sample.stats != null && (!mc.isIntegratedServerRunning() || sample.ids[0] != serverThreadId))) {
             finish(null, false);
         } else if (System.nanoTime() - sample.started >= duration) {
             finish(mc.thePlayer, true);
+        }
+    }
+
+    private void cancelPending() {
+        if (pendingMethods != null) {
+            pendingMethods.finish(false);
+            pendingMethods = null;
         }
     }
 
@@ -108,7 +131,16 @@ public final class AllocationProfiler extends CommandBase {
         sample = null;
         if (current == null) return;
         try {
-            if (report) current.report(sender);
+            if (report) {
+                current.report(sender);
+                if (current.methods != null) {
+                    current.methods.finish(true);
+                    pendingMethods = current.methods;
+                    pendingServerId = current.ids[0];
+                    current.methods = null;
+                    say(sender, "Processando relatório de alocações JFR...");
+                }
+            }
         } catch (ReflectiveOperationException | LinkageError | RuntimeException ex) {
             say(sender, "A JVM interrompeu a leitura dos contadores.");
         } finally {
@@ -135,9 +167,10 @@ public final class AllocationProfiler extends CommandBase {
         private long[] before;
 
         private ServerSampler server;
+        private MethodAllocationSampler methods;
         private ServerAllocationReducer.Stats stats;
 
-        void start(long target, long duration) throws ReflectiveOperationException {
+        void start(long target, long duration, boolean methodMode, ICommandSender sender) throws ReflectiveOperationException {
             // Android runtimes may omit jdk.management. Resolve the public extension only on request.
             Class<?> api = Class.forName("com.sun.management.ThreadMXBean");
             if (!api.isInstance(bean) || !((Boolean) api.getMethod("isThreadAllocatedMemorySupported").invoke(bean))) {
@@ -149,23 +182,31 @@ public final class AllocationProfiler extends CommandBase {
                 setEnabled.invoke(bean, true);
                 enabledHere = true;
             }
+            if (methodMode && target != 0) {
+                try {
+                    methods = new MethodAllocationSampler(target);
+                } catch (ReflectiveOperationException | RuntimeException | LinkageError ex) {
+                    say(sender, "JFR indisponível nesta JVM. Usando amostras de pilhas e contador da thread.");
+                }
+            }
             ids = target == 0 ? bean.getAllThreadIds() : new long[] { target };
             before = (long[]) readBytes.invoke(bean, (Object) ids);
             started = System.nanoTime();
             if (target != 0) {
                 if (before[0] < 0) throw new IllegalStateException();
-                server = new ServerSampler(bean, target, started + duration);
-                server.start();
+                if (methods == null) {
+                    server = new ServerSampler(bean, target, started + duration);
+                    server.start();
+                }
                 stats = ServerAllocationReducer.begin(target);
             }
         }
 
         void restore() throws ReflectiveOperationException {
             try {
-                if (server != null) {
-                    ServerAllocationReducer.end();
-                    server.stop();
-                }
+                if (stats != null) ServerAllocationReducer.end();
+                if (server != null) server.stop();
+                if (methods != null) methods.finish(false);
             } finally {
                 if (enabledHere) setEnabled.invoke(bean, false);
             }
@@ -175,7 +216,7 @@ public final class AllocationProfiler extends CommandBase {
             long[] after = (long[]) readBytes.invoke(bean, (Object) ids);
             double seconds = (System.nanoTime() - started) / 1.0e9;
             double divisor = seconds * 1048576.0;
-            if (server != null) {
+            if (stats != null) {
                 if (after[0] >= before[0]) {
                     say(sender, String.format(Locale.ROOT, "Server thread: %.2f MiB/s em %.1f s",
                         (after[0] - before[0]) / divisor, seconds));
@@ -192,7 +233,15 @@ public final class AllocationProfiler extends CommandBase {
                     say(sender, String.format(Locale.ROOT, "Coordenadas reutilizadas: %d/%d (%.1f%%)",
                         hits, lookups, hits * 100.0 / lookups));
                 }
-                server.report(sender);
+                if (!ServerAllocationReducer.tileKeysEnabled) {
+                    say(sender, "Cache de TileEntities desativado.");
+                } else {
+                    long hits = stats.tileHits;
+                    long lookups = stats.tileLookups;
+                    say(sender, String.format(Locale.ROOT, "Coordenadas de TileEntities reutilizadas: %d/%d (%.1f%%)",
+                        hits, lookups, lookups == 0 ? 0.0 : hits * 100.0 / lookups));
+                }
+                if (server != null) server.report(sender);
                 return;
             }
             long total = 0;

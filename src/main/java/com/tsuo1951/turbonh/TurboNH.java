@@ -24,6 +24,8 @@ public class TurboNH {
             "Reuse camera GUI scale calculations and classic F3 formatting buffers.");
         ServerAllocationReducer.enabled = config.getBoolean("serverAllocationReducer", "general", true,
             "Reuse chunk lookup keys during integrated server entity updates.");
+        ServerAllocationReducer.tileKeysEnabled = config.getBoolean("tileEntityKeyReuse", "general", true,
+            "Reuse coordinate keys for integrated server tile entity lookups.");
         if (config.hasChanged()) config.save();
 
         AllocationProfiler profiler = new AllocationProfiler();

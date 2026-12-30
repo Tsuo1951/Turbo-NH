@@ -4,5 +4,5 @@
   "package": "com.tsuo1951.turbonh.mixins",
   "compatibilityLevel": "JAVA_8",
   "refmap": "mixins.turbonh.refmap.json",
-  "client": ["MixinEntityRenderer", "MixinGuiIngameForge", "MixinWorld"]
+  "client": ["MixinEntityRenderer", "MixinGuiIngameForge", "MixinWorld", "MixinChunk"]
 }
