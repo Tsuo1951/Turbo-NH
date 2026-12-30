@@ -3,5 +3,6 @@
   "minVersion": "0.8",
   "package": "com.tsuo1951.turbonh.mixins",
   "compatibilityLevel": "JAVA_8",
-  "client": ["MixinEntityRenderer", "MixinGuiIngameForge"]
+  "refmap": "mixins.turbonh.refmap.json",
+  "client": ["MixinEntityRenderer", "MixinGuiIngameForge", "MixinWorld"]
 }

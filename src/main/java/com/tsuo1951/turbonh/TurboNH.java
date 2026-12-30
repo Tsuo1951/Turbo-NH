@@ -22,6 +22,8 @@ public class TurboNH {
             "Print texture optimization statistics after atlas upload.");
         RenderScratchReuse.enabled = config.getBoolean("renderScratchReuse", "general", true,
             "Reuse camera GUI scale calculations and classic F3 formatting buffers.");
+        ServerAllocationReducer.enabled = config.getBoolean("serverAllocationReducer", "general", true,
+            "Reuse chunk lookup keys during integrated server entity updates.");
         if (config.hasChanged()) config.save();
 
         AllocationProfiler profiler = new AllocationProfiler();

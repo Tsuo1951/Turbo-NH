@@ -8,12 +8,11 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
-@Mixin(value = EntityRenderer.class, priority = 900, remap = false)
+@Mixin(value = EntityRenderer.class, priority = 900)
 public abstract class MixinEntityRenderer {
-    // MCP and runtime SRG names. Leave other renderers' replacements alone.
-    @Redirect(method = {"updateCameraAndRender(F)V", "func_78480_b(F)V"},
-        at = @At(value = "NEW", target = "net/minecraft/client/gui/ScaledResolution"),
-        require = 0, remap = false)
+    @Redirect(method = "updateCameraAndRender",
+        at = @At(value = "NEW", target = "Lnet/minecraft/client/gui/ScaledResolution;", remap = false),
+        require = 0)
     private ScaledResolution turbonh$resolution(Minecraft mc, int width, int height) {
         return RenderScratchReuse.resolution(mc, width, height);
     }
