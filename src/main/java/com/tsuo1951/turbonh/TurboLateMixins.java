@@ -21,7 +21,6 @@ public final class TurboLateMixins implements ILateMixinLoader {
         if (!FMLLaunchHandler.side().isClient()) return mixins;
         if (mods.contains("structurelib")) mixins.add("MixinStructureHints");
         if (mods.contains("gregtech")) {
-            mixins.add("MixinFluidDisplay");
             mixins.add("MixinToolBars");
             if (mods.contains("bartworks")) mixins.add("MixinBioVatFluid");
         }
