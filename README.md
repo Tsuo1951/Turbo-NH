@@ -61,3 +61,27 @@ The vanilla chunk existence lookup already uses a primitive long key.
 Hodgepodge can optimize active chunk iteration and spawning, so Turbo-NH
 does not replace those paths. Collision and relight routines remain
 unchanged pending allocation evidence.
+
+## GTNH client rendering
+
+These switches are in the `render` section of `config/turbonh.cfg` and default
+to true. Restart after changing them. The late mixin loader selects targets
+by mod ID on the physical client. GT5-Unofficial is compile-only.
+
+- `hintBatching` counts visible StructureLib hint cubes for size-based flushes.
+  At most 112 cubes (4,032 triangle vertices) fit in a batch. Depth changes
+  and the final flush still use StructureLib's own code. Transparent faces
+  and their draw order are preserved.
+- `bioVatCulling` skips BartWorks Bio Vat color and tile lookups when every
+  neighbor is the same Bio Fluid block. Boundaries, subclasses and forced
+  all-face rendering keep the original path. This saves CPU work on interiors
+  that already emitted no faces. Boundary cells pay extra neighbor reads.
+- `fluidIcons` replaces the temporary stream in GregTech's fluid display item
+  with direct still-icon lookup, including the water fallback. No sprite
+  references survive a resource reload.
+- `toolBars` combines durability and charge quads for GregTech tools on the
+  item atlas. Single bars and other atlases keep the original drawing path.
+
+Source targets reviewed for GTNH 2.9.1 and 2.9.3 include StructureLib 1.4.47
+and GT5-Unofficial 5.09.54.275 and 5.09.54.279. No generic terrain hooks,
+machine display-list cache or fusion geometry override are installed.

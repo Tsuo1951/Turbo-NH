@@ -26,6 +26,7 @@ public class TurboNH {
             "Reuse chunk lookup keys during integrated server entity updates.");
         ServerAllocationReducer.tileKeysEnabled = config.getBoolean("tileEntityKeyReuse", "general", true,
             "Reuse coordinate keys for integrated server tile entity lookups.");
+        RenderOptions.load(config);
         if (config.hasChanged()) config.save();
 
         AllocationProfiler profiler = new AllocationProfiler();
