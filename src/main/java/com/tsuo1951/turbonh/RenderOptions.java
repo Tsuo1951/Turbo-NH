@@ -7,10 +7,13 @@ public final class RenderOptions {
     public static boolean fluidIcons;
     public static boolean bioVatCulling;
     public static boolean toolBars;
+    public static boolean enclosedTerrainCulling;
 
     private RenderOptions() {}
 
     static void load(Configuration config) {
+        enclosedTerrainCulling = config.getBoolean("enclosedTerrainCulling", "render", true,
+            "Skip fully hidden vanilla terrain cubes before Angelica builds their render passes.");
         hintBatching = config.getBoolean("hintBatching", "render", true,
             "Batch visible StructureLib hints while respecting depth changes.");
         fluidIcons = config.getBoolean("fluidIcons", "render", true,
